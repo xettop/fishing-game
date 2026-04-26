@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎣 Рыбалка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Lobster&family=Nunito:wght@400;700;900&display=swap');
+
+  :root {
+    --sky: #87CEEB;
+    --water-top: #1a6fa0;
+    --accent: #f4a825;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; touch-action: manipulation; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--sky);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #header {
+    width: 100%;
+    background: linear-gradient(135deg, #1a4a6b, #0d2e45);
+    padding: 10px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 3px 15px rgba(0,0,0,0.3);
+  }
+
+  #username {
+    color: rgba(255,255,255,0.7);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  h1 {
+    font-family: 'Lobster', cursive;
+    color: var(--accent);
+    font-size: 1.3rem;
+    text-shadow: 1px 1px 0 rgba(0,0,0,0.3);
+  }
+
+  #top-stats {
+    display: flex;
+    gap: 16px;
+  }
+
+  .hstat { text-align: center; }
+  .hstat-label { font-size: 0.55rem; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 1px; }
+  .hstat-val { font-size: 1rem; font-weight: 900; color: var(--accent); }
+
+  #game-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    flex: 1;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 130px);
+  }
+
+  #bottom {
+    width: 100%;
+    max-width: 420px;
+    background: linear-gradient(135deg, #1a4a6b, #0d2e45);
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 -3px 15px rgba(0,0,0,0.3);
+  }
+
+  .stat { text-align: center; color: white; }
+  .stat-label { font-size: 0.6rem; opacity: 0.55; text-transform: uppercase; letter-spacing: 1px; }
+  .stat-value { font-size: 1.3rem; font-weight: 900; color: var(--accent); }
+
+  #btn {
+    background: linear-gradient(135deg, #f4a825, #e8871a);
+    color: #1a2d40;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 50px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 1rem;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(244,168,37,0.4);
+    transition: transform 0.1s;
+    letter-spacing: 0.5px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #btn:active { transform: scale(0.93); }
+
+  #msg {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(10,30,50,0.9);
+    color: white;
+    padding: 14px 24px;
+    border-radius: 16px;
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s;
+    border: 1.5px solid rgba(255,255,255,0.1);
+    backdrop-filter: blur(8px);
+    white-space: nowrap;
+    z-index: 10;
+  }
+  #msg.show { opacity: 1; }
+
+  /* Таблица рекордов */
+  #leaderboard {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(5,20,40,0.95);
+    z-index: 100;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #leaderboard.show { display: flex; }
+  #leaderboard h2 {
+    font-family: 'Lobster', cursive;
+    color: var(--accent);
+    font-size: 1.8rem;
+    margin-bottom: 16px;
+  }
+  #lb-list {
+    width: 100%;
+    max-width: 320px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .lb-row {
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    color: white;
+    font-size: 0.9rem;
+  }
+  .lb-row:last-child { border-bottom: none; }
+  .lb-pos { width: 28px; font-weight: 900; color: var(--accent); }
+  .lb-name { flex: 1; }
+  .lb-pts { font-weight: 900; color: var(--accent); }
+  #lb-close {
+    margin-top: 20px;
+    background: rgba(255,255,255,0.1);
+    color: white;
+    border: 1px solid rgba(255,255,255,0.2);
+    padding: 10px 30px;
+    border-radius: 50px;
+    font-family: 'Nunito', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  #lb-btn {
+    background: none;
+    border: none;
+    color: rgba(255,255,255,0.5);
+    font-size: 1.4rem;
+    cursor: pointer;
+    padding: 4px;
+    -webkit-tap-highlight-color: transparent;
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div>
+    <h1>🎣 Рыбалка</h1>
+    <div id="username"></div>
+  </div>
+  <div id="top-stats">
+    <div class="hstat">
+      <div class="hstat-label">Рекорд</div>
+      <div class="hstat-val" id="best">0</div>
+    </div>
+    <button id="lb-btn" title="Рекорды">🏆</button>
+  </div>
+</div>
+
+<div id="game-wrap">
+  <canvas id="c"></canvas>
+  <div id="msg"></div>
+</div>
+
+<div id="bottom">
+  <div class="stat">
+    <div class="stat-label">Улов</div>
+    <div class="stat-value" id="score">0</div>
+  </div>
+  <button id="btn">Забросить</button>
+  <div class="stat">
+    <div class="stat-label">Рыб</div>
+    <div class="stat-value" id="fishcount">0</div>
+  </div>
+</div>
+
+<!-- Таблица рекордов -->
+<div id="leaderboard">
+  <h2>🏆 Рекорды</h2>
+  <div id="lb-list"></div>
+  <button id="lb-close">Закрыть</button>
+</div>
+
+<script>
+// --- Telegram Web App Init ---
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+const user = tg?.initDataUnsafe?.user;
+const userName = user ? (user.first_name + (user.last_name ? ' ' + user.last_name : '')) : 'Рыбак';
+document.getElementById('username').textContent = '@' + (user?.username || userName);
+
+// --- Canvas Setup ---
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.offsetWidth;
+  H = canvas.offsetHeight;
+  canvas.width = W;
+  canvas.height = H;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// --- Состояние ---
+let state = 'idle';
+let score = 0, best = parseInt(localStorage.getItem('fishing_best') || '0'), fishCount = 0;
+let bobX, bobY;
+let animFrame = 0;
+let bubbles = [], splashParticles = [];
+let resultFish = null, catchAnim = 0;
+let biteActive = false;
+
+document.getElementById('best').textContent = best;
+
+// --- Рыбы ---
+const FISH = [
+  { name: 'Карасик',      emoji: '🐟', pts: 1, color: '#f4c430', depth: 0.25 },
+  { name: 'Окунь',        emoji: '🐠', pts: 2, color: '#e8571a', depth: 0.4  },
+  { name: 'Щука',         emoji: '🦈', pts: 5, color: '#5fa85f', depth: 0.6  },
+  { name: 'Сом',          emoji: '🐡', pts: 7, color: '#8b6347', depth: 0.75 },
+  { name: 'Карп',         emoji: '🎏', pts: 3, color: '#c0a020', depth: 0.5  },
+  { name: 'Форель',       emoji: '🐟', pts: 4, color: '#7070ff', depth: 0.55 },
+  { name: 'Сапог',        emoji: '👟', pts: 0, color: '#888',    depth: 0.35 },
+];
+
+// --- Рекорды (localStorage) ---
+function getLeaderboard() {
+  try { return JSON.parse(localStorage.getItem('fishing_lb') || '[]'); } catch { return []; }
+}
+function saveToLeaderboard(name, pts) {
+  let lb = getLeaderboard();
+  let existing = lb.find(r => r.name === name);
+  if (existing) { if (pts > existing.pts) existing.pts = pts; }
+  else lb.push({ name, pts });
+  lb.sort((a,b) => b.pts - a.pts);
+  lb = lb.slice(0, 10);
+  localStorage.setItem('fishing_lb', JSON.stringify(lb));
+}
+function renderLeaderboard() {
+  const lb = getLeaderboard();
+  const medals = ['🥇','🥈','🥉'];
+  document.getElementById('lb-list').innerHTML = lb.length
+    ? lb.map((r,i) => `<div class="lb-row"><span class="lb-pos">${medals[i] || (i+1)+'.'}</span><span class="lb-name">${r.name}</span><span class="lb-pts">${r.pts} 🐟</span></div>`).join('')
+    : '<div class="lb-row" style="justify-content:center;opacity:0.5">Пока никого нет</div>';
+}
+
+document.getElementById('lb-btn').addEventListener('click', () => {
+  renderLeaderboard();
+  document.getElementById('leaderboard').classList.add('show');
+});
+document.getElementById('lb-close').addEventListener('click', () => {
+  document.getElementById('leaderboard').classList.remove('show');
+});
+
+// --- Частицы ---
+function randomBubble() {
+  return { x: Math.random()*W, y: H*0.45 + Math.random()*(H*0.55), r: 2+Math.random()*4, spd: 0.3+Math.random()*0.5 };
+}
+for (let i = 0; i < 10; i++) bubbles.push(randomBubble());
+
+function spawnSplash(x, y) {
+  for (let i = 0; i < 20; i++) {
+    let a = Math.random()*Math.PI*2, spd = 1+Math.random()*5;
+    splashParticles.push({ x, y, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd-4, r: 2+Math.random()*3, life: 22+Math.random()*14 });
+  }
+}
+
+// --- Рисование ---
+function drawBg() {
+  // Небо
+  let sky = ctx.createLinearGradient(0,0,0,H*0.38);
+  sky.addColorStop(0, '#5fb8f0'); sky.addColorStop(1, '#a8ddf8');
+  ctx.fillStyle = sky; ctx.fillRect(0,0,W,H*0.38);
+
+  // Облака
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  cloud(W*0.18, H*0.08, W*0.14, H*0.045);
+  cloud(W*0.68, H*0.06, W*0.17, H*0.05);
+  cloud(W*0.45, H*0.13, W*0.1,  H*0.035);
+
+  // Берег
+  ctx.fillStyle = '#c2a06e';
+  ctx.beginPath();
+  ctx.moveTo(0, H*0.32);
+  ctx.bezierCurveTo(W*0.2,H*0.28, W*0.4,H*0.35, W*0.5,H*0.33);
+  ctx.bezierCurveTo(W*0.65,H*0.31, W*0.8,H*0.36, W,H*0.33);
+  ctx.lineTo(W,H*0.4); ctx.lineTo(0,H*0.4); ctx.fill();
+
+  ctx.fillStyle = '#5a9e50';
+  ctx.beginPath();
+  ctx.moveTo(0, H*0.31);
+  ctx.bezierCurveTo(W*0.2,H*0.27, W*0.4,H*0.34, W*0.5,H*0.32);
+  ctx.bezierCurveTo(W*0.65,H*0.30, W*0.8,H*0.35, W,H*0.32);
+  ctx.lineTo(W,H*0.35); ctx.lineTo(0,H*0.35); ctx.fill();
+
+  // Вода
+  let water = ctx.createLinearGradient(0,H*0.37,0,H);
+  water.addColorStop(0,'#2a8fc0'); water.addColorStop(0.3,'#1565a0'); water.addColorStop(1,'#062d45');
+  ctx.fillStyle = water; ctx.fillRect(0,H*0.37,W,H);
+
+  // Блики
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.lineWidth = 1.5;
+  for (let i=0; i<7; i++) {
+    let bx = 20 + i*(W/7) + Math.sin(animFrame*0.03+i)*8;
+    ctx.beginPath(); ctx.moveTo(bx, H*0.4+i*4); ctx.lineTo(bx+W*0.08, H*0.4+i*4); ctx.stroke();
+  }
+}
+
+function cloud(x,y,w,h) {
+  ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x-w*0.4,y+h*0.2,w*0.6,h*0.75,0,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x+w*0.4,y+h*0.2,w*0.55,h*0.7,0,0,Math.PI*2); ctx.fill();
+}
+
+function drawFisherman() {
+  let fx = W*0.5, fy = H*0.28;
+  ctx.fillStyle = '#2c5f8a'; ctx.fillRect(fx-14, fy, 28, 36);
+  ctx.fillStyle = '#f5c5a0'; ctx.beginPath(); ctx.arc(fx, fy-8, 15, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#1a3a5c'; ctx.fillRect(fx-17, fy-18, 34, 9); ctx.fillRect(fx-11, fy-26, 22, 12);
+  ctx.fillStyle = '#1a3a5c'; ctx.fillRect(fx-12, fy+36, 10, 18); ctx.fillRect(fx+2, fy+36, 10, 18);
+  // Удилище
+  ctx.strokeStyle = '#8B4513'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(fx+8, fy-2); ctx.lineTo(fx+W*0.18, fy-H*0.12); ctx.stroke();
+}
+
+function getRodTip() { return { x: W*0.5+8+W*0.18, y: W*0.28-2-W*0.12 }; }
+
+function drawLine() {
+  if (state === 'idle' || !bobX) return;
+  let tip = { x: W*0.5+W*0.18, y: H*0.28-H*0.12 };
+  ctx.strokeStyle = 'rgba(220,220,220,0.65)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(tip.x, tip.y); ctx.lineTo(bobX, bobY); ctx.stroke();
+
+  if (state !== 'casting') {
+    let bob = (state==='bite') ? Math.sin(animFrame*0.45)*5 : Math.sin(animFrame*0.09)*2.5;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.ellipse(bobX, bobY+bob, 5, 10, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#e53030';
+    ctx.beginPath(); ctx.ellipse(bobX, bobY-4+bob, 5, 6, 0, 0, Math.PI*2); ctx.fill();
+  }
+}
+
+function drawBubbles() {
+  bubbles.forEach(b => {
+    ctx.strokeStyle = 'rgba(150,220,255,0.35)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.stroke();
+    b.y -= b.spd;
+    if (b.y < H*0.4) Object.assign(b, randomBubble());
+  });
+}
+
+function drawSplash() {
+  splashParticles = splashParticles.filter(p => p.life > 0);
+  splashParticles.forEach(p => {
+    ctx.fillStyle = `rgba(100,200,255,${p.life/36})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    p.x+=p.vx; p.y+=p.vy; p.vy+=0.35; p.life--;
+  });
+}
+
+function drawCatch() {
+  if (!resultFish || catchAnim <= 0) return;
+  let t = catchAnim/40;
+  ctx.font = `${Math.round(36*t)}px serif`;
+  ctx.textAlign = 'center';
+  ctx.fillText(resultFish.emoji, bobX, bobY - (1-t)*80);
+}
+
+// --- Логика ---
+function cast() {
+  if (state !== 'idle') return;
+  state = 'casting';
+  setMsg('');
+  let tip = { x: W*0.5+W*0.18, y: H*0.28-H*0.12 };
+  let tx = W*0.3 + Math.random()*W*0.4;
+  let ty = H*0.38 + Math.random()*H*0.04;
+  let t = 0;
+  function anim() {
+    t += 0.055;
+    bobX = tip.x + (tx-tip.x)*t;
+    bobY = tip.y + (ty-tip.y)*t - Math.sin(Math.PI*t)*H*0.18;
+    if (t >= 1) {
+      bobX=tx; bobY=ty;
+      spawnSplash(bobX, bobY);
+      state='waiting';
+      scheduleBite();
+      document.getElementById('btn').textContent = 'Смотать';
+    } else requestAnimationFrame(anim);
+  }
+  anim();
+}
+
+function scheduleBite() {
+  let delay = 1800 + Math.random()*4500;
+  setTimeout(() => {
+    if (state !== 'waiting') return;
+    state = 'bite'; biteActive = true;
+    setMsg('🎣 Клюёт! Нажми быстрее!');
+    if (tg) tg.HapticFeedback?.impactOccurred('medium');
+    let window_ = 1200 + Math.random()*1000;
+    setTimeout(() => { if (state==='bite') miss(); }, window_);
+  }, delay);
+}
+
+function reel() {
+  if (state === 'idle') { cast(); return; }
+  if (state === 'waiting') { pullEmpty(); return; }
+  if (state !== 'bite') return;
+
+  state = 'reeling'; biteActive = false; setMsg('');
+  if (tg) tg.HapticFeedback?.impactOccurred('heavy');
+
+  let depth = (bobY - H*0.38) / (H*0.62);
+  let pool = FISH.filter(f => Math.abs(f.depth - depth) < 0.28);
+  if (!pool.length) pool = [FISH[0]];
+  resultFish = pool[Math.floor(Math.random()*pool.length)];
+  catchAnim = 40;
+
+  let sy = bobY, t2 = 0;
+  function reelAnim() {
+    t2 += 0.045;
+    bobY = sy - t2*H*0.25;
+    catchAnim = Math.max(0, 40-t2*50);
+    if (t2 >= 1) {
+      if (resultFish.pts > 0) {
+        score += resultFish.pts;
+        fishCount++;
+        if (score > best) {
+          best = score;
+          localStorage.setItem('fishing_best', best);
+          document.getElementById('best').textContent = best;
+          saveToLeaderboard(userName, best);
+        }
+        document.getElementById('score').textContent = score;
+        document.getElementById('fishcount').textContent = fishCount;
+        setMsg(`${resultFish.emoji} ${resultFish.name}! +${resultFish.pts} очк`);
+        if (tg) tg.HapticFeedback?.notificationOccurred('success');
+      } else {
+        setMsg(`${resultFish.emoji} Старый сапог... 😅`);
+      }
+      setTimeout(() => { state='idle'; setMsg(''); document.getElementById('btn').textContent='Забросить'; resultFish=null; }, 1800);
+    } else requestAnimationFrame(reelAnim);
+  }
+  reelAnim();
+}
+
+function pullEmpty() {
+  state='idle'; bobX=null; setMsg('');
+  document.getElementById('btn').textContent='Забросить';
+}
+
+function miss() {
+  if (state !== 'bite') return;
+  state='idle';
+  setMsg('😔 Ушла... Попробуй снова!');
+  spawnSplash(bobX, bobY); bobX=null;
+  if (tg) tg.HapticFeedback?.notificationOccurred('error');
+  setTimeout(()=>setMsg(''), 2000);
+  document.getElementById('btn').textContent='Забросить';
+}
+
+function setMsg(t) {
+  const el = document.getElementById('msg');
+  el.textContent = t;
+  el.classList.toggle('show', !!t);
+}
+
+// --- Главный цикл ---
+function loop() {
+  ctx.clearRect(0,0,W,H);
+  animFrame++;
+  drawBg(); drawBubbles(); drawSplash(); drawFisherman(); drawLine(); drawCatch();
+  requestAnimationFrame(loop);
+}
+
+document.getElementById('btn').addEventListener('click', reel);
+canvas.addEventListener('click', () => { if (state==='bite') reel(); });
+
+loop();
+</script>
+</body>
+</html>
